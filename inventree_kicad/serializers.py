@@ -392,14 +392,31 @@ class KicadDetailedPartSerializer(serializers.ModelSerializer):
             manufacturer_name = mp_part.manufacturer.name if mp_part and mp_part.manufacturer else ''
             manufacturer_mpn = mp_part.MPN if mp_part else ''
 
+            manufacturer_field = f'Manufacturer_{mp_idx + 1}'
+            mp_field = f'MPN_{mp_idx + 1}'
+
+            template_id = self.get_plugin_setting('KICAD_FIELD_VISIBILITY_PARAMETER', None)
+            kicad_local_field_visibility = None
+            is_visible = 'False'
+            try:
+                # check if local parameter set, if so extract fields that need displaying in KiCad
+                kicad_local_field_visibility = self.get_parameter_value(part, template_id, None).split(',')
+
+                # make lower case and strip
+                kicad_local_field_visibility = [field.strip().lower() for field in kicad_local_field_visibility]
+
+                is_visible = 'True' if mp_field.lower().strip() in kicad_local_field_visibility else 'False'
+            except AttributeError:
+                pass  # ignore if there are any issues
+
             # create fields for manufacturer and MPN
-            kicad_fields[f'Manufacturer_{mp_idx + 1}'] = {
+            kicad_fields[manufacturer_field] = {
                 'value': manufacturer_name,
                 'visible': 'False'
             }
-            kicad_fields[f'MPN_{mp_idx + 1}'] = {
+            kicad_fields[mp_field] = {
                 'value': manufacturer_mpn,
-                'visible': 'False'
+                'visible': is_visible
             }
 
             for sp_idx, sp_part in enumerate(mp_part.supplier_parts.all()):
